@@ -8,7 +8,7 @@ const meta = {
   title: "Contestant/Teams/TeamDirectoryView",
   decorators: [
     withContestantFrame(),
-    () => ({ template: `<main class="workspace"><story /></main>` }),
+    () => ({ template: `<main><story /></main>` }),
   ],
   parameters: { layout: "fullscreen", route: "/teams" },
   args: { teams },

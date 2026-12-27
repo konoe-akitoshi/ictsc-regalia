@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive } from "vue";
+import PagePath from "~/components/PagePath.vue";
 
 export type SignupForm = {
   invitationCode: string;
@@ -24,7 +25,7 @@ const form = reactive<SignupForm>({
 });
 </script>
 <template>
-  <h1 class="page-title">参加登録</h1>
+  <PagePath group="参加登録" />
   <form class="form-grid" @submit.prevent="$emit('submit', { ...form })">
     <p v-if="registrationTeamName">参加チーム: {{ registrationTeamName }}</p>
     <label v-else

@@ -7,7 +7,7 @@ const meta = {
   title: "Contestant/Signup/SignupView",
   decorators: [
     withContestantFrame(),
-    () => ({ template: `<main class="workspace"><story /></main>` }),
+    () => ({ template: `<main><story /></main>` }),
   ],
   parameters: { layout: "fullscreen", route: "/signup" },
   args: {

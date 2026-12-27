@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import RequestState from "@ictsc/ui/components/RequestState.vue";
 import type { ScheduleEntry } from "~/features/models";
+import { dayOf, sectionTitle } from "~/features/schedule/sections";
 import {
   scheduleEntryState,
   scheduleEntryStateLabels,
@@ -19,100 +20,59 @@ defineEmits<{ retry: [] }>();
 const rows = computed(() =>
   sortedScheduleEntries(props.entries ?? []).map((entry) => ({
     entry,
+    title: sectionTitle(entry, props.entries ?? []),
     state: scheduleEntryState(entry, props.now),
+    sameDay:
+      dayOf(Date.parse(entry.startAt)) === dayOf(Date.parse(entry.endAt)),
   })),
 );
-const format = (iso: string) =>
-  new Date(iso).toLocaleString("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const text = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", ...options });
+const date = (iso: string) =>
+  text(iso, { month: "numeric", day: "numeric", weekday: "short" });
+const time = (iso: string) => text(iso, { hour: "numeric", minute: "2-digit" });
 </script>
 <template>
-  <header class="linked-page-heading">
-    <h1 class="page-title">スケジュール</h1>
-    <p>競技時間（日本時間）</p>
-  </header>
   <RequestState :error="error" :pending="pending" @retry="$emit('retry')"
-    ><div class="table-scroll schedule-table">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>枠</th>
-            <th>開始</th>
-            <th>終了</th>
-            <th>状態</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="{ entry, state } in rows"
-            :key="entry.name"
-            :class="{ 'is-running': state === 'running' }"
-          >
-            <td data-label="枠">{{ entry.name }}</td>
-            <td class="numeric" data-label="開始">
-              <time :datetime="entry.startAt">{{ format(entry.startAt) }}</time>
-            </td>
-            <td class="numeric" data-label="終了">
-              <time :datetime="entry.endAt">{{ format(entry.endAt) }}</time>
-            </td>
-            <td data-label="状態">
-              <span class="schedule-state" :class="`is-${state}`">{{
-                scheduleEntryStateLabels[state]
-              }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p v-if="!rows.length">
-      スケジュールはまだ公開されていません。
-    </p></RequestState
+    ><section class="list schedule-list">
+      <div v-if="rows.length" class="list-row list-heading">
+        <span>枠</span><span>日時（日本時間）</span><span>状態</span>
+      </div>
+      <div
+        v-for="{ entry, title, state, sameDay } in rows"
+        :key="entry.name"
+        class="list-row"
+        :class="[`is-${state}`, { 'is-picked': state === 'running' }]"
+      >
+        <strong>{{ title }}</strong
+        ><span class="schedule-time"
+          ><time :datetime="entry.startAt"
+            >{{ date(entry.startAt) }} {{ time(entry.startAt) }}</time
+          >〜<time :datetime="entry.endAt"
+            ><template v-if="!sameDay">{{ date(entry.endAt) }} </template
+            >{{ time(entry.endAt) }}</time
+          ></span
+        ><small>{{ scheduleEntryStateLabels[state] }}</small>
+      </div>
+      <p v-if="!rows.length" class="list-empty">
+        スケジュールはまだ公開されていません。
+      </p>
+    </section></RequestState
   >
 </template>
 <style scoped>
-/* The slot takes columns 1-2, start and end three columns each and the
-   state the rest. A cell's half gutter of padding puts its text on the
-   column line. */
-@media (min-width: 761px) {
-  .schedule-table :deep(.data-table) {
-    table-layout: fixed;
-  }
-  .schedule-table th:nth-child(1) {
-    width: calc(var(--span-2) + var(--grid-gutter) / 2);
-  }
-  .schedule-table th:nth-child(2),
-  .schedule-table th:nth-child(3) {
-    width: calc(var(--span-3) + var(--grid-gutter));
-  }
+.list-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-/* On eight columns every field takes two. */
-@media (max-width: 1000px) and (min-width: 761px) {
-  .schedule-table th:nth-child(2),
-  .schedule-table th:nth-child(3) {
-    width: calc(var(--span-2) + var(--grid-gutter));
-  }
+.schedule-time time {
+  white-space: nowrap;
 }
-/* The running slot is bold as well as labeled, not marked by color. */
-.schedule-table tr.is-running td {
-  font-weight: 700;
-}
-.schedule-state {
-  /* A line of its own height, so the smaller type does not stretch the row. */
-  display: inline-block;
-  vertical-align: top;
-  font-size: var(--type-caption);
-  font-weight: 600;
-}
-.schedule-state.is-running {
-  color: var(--accent);
-}
-.schedule-state.is-ended {
+.is-ended {
   color: var(--muted);
+}
+@media (max-width: 760px) {
+  .list-row {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
 }
 </style>

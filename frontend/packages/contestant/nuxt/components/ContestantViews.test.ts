@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { mount, RouterLinkStub } from "@vue/test-utils";
 import ActivityView from "./activity/ActivityView.vue";
 import NoticeListView from "./announce/NoticeListView.vue";
-import WebPushSettings from "./announce/WebPushSettings.vue";
 import ProfileView from "./profile/ProfileView.vue";
 import RankingView from "./ranking/RankingView.vue";
 import SignupView from "./signup/SignupView.vue";
 import TeamDirectoryView from "./team/TeamDirectoryView.vue";
 import type { Notice, Rank } from "~/features/models";
 
+const now = Date.parse("2026-09-02T13:00:00+09:00");
 const global = {
   stubs: { NuxtLink: RouterLinkStub, MarkdownContent: true },
 };
@@ -32,16 +32,14 @@ describe("NoticeListView", () => {
   ];
   it("labels read state and reports read toggles", async () => {
     const wrapper = mount(NoticeListView, {
-      props: { notices, readSlugs: ["b"] },
-      slots: { settings: "<section class='settings-slot' />" },
+      props: { notices, readSlugs: ["b"], now },
       global,
     });
-    expect(wrapper.find(".settings-slot").exists()).toBe(true);
     const buttons = wrapper.findAll(".notice-entry button");
     expect(buttons.map((b) => b.text())).toEqual(["既読にする", "未読に戻す"]);
     await buttons[1]!.trigger("click");
     expect(wrapper.emitted("toggleRead")).toEqual([["b"]]);
-    await wrapper.find(".actions button").trigger("click");
+    await wrapper.find(".mark-all-read").trigger("click");
     expect(wrapper.emitted("markAllRead")).toHaveLength(1);
     expect(
       wrapper.findAllComponents(RouterLinkStub).map((l) => l.props("to")),
@@ -50,75 +48,10 @@ describe("NoticeListView", () => {
   it("shows the empty state", () => {
     expect(
       mount(NoticeListView, {
-        props: { notices: [], readSlugs: [] },
+        props: { notices: [], readSlugs: [], now },
         global,
       }).text(),
     ).toContain("現在お知らせはありません。");
-  });
-});
-
-describe("WebPushSettings", () => {
-  const props = {
-    subscribed: false,
-    supported: true,
-    serverEnabled: true,
-    busy: false,
-  };
-  const button = (wrapper: ReturnType<typeof mount>) =>
-    wrapper.find<HTMLButtonElement>("button");
-  it("enables when supported and configured", async () => {
-    const wrapper = mount(WebPushSettings, { props });
-    expect(button(wrapper).text()).toBe("通知を有効にする");
-    await button(wrapper).trigger("click");
-    expect(wrapper.emitted("enable")).toHaveLength(1);
-  });
-  it("explains why notifications are unavailable", () => {
-    const unsupported = mount(WebPushSettings, {
-      props: { ...props, supported: false },
-    });
-    expect(unsupported.text()).toContain("Web Pushに対応していません");
-    expect(button(unsupported).element.disabled).toBe(true);
-    const disabled = mount(WebPushSettings, {
-      props: { ...props, serverEnabled: false },
-    });
-    expect(disabled.text()).toContain("サーバー側のWeb Push設定が必要です");
-    expect(button(disabled).element.disabled).toBe(true);
-    const loading = mount(WebPushSettings, {
-      props: { ...props, serverEnabled: undefined },
-    });
-    expect(loading.text()).toContain("ブラウザの通知で受け取れます");
-    expect(button(loading).element.disabled).toBe(true);
-  });
-  it("offers to register an unconfirmed subscription again", async () => {
-    const wrapper = mount(WebPushSettings, {
-      props: {
-        ...props,
-        unconfirmed: true,
-        error: new Error("通信に失敗しました"),
-      },
-    });
-    expect(wrapper.text()).toContain("確認できていません");
-    const buttons = wrapper.findAll<HTMLButtonElement>("button");
-    expect(buttons.map((b) => b.text())).toEqual([
-      "通知を再登録する",
-      "通知を停止する",
-    ]);
-    await buttons[0]!.trigger("click");
-    expect(wrapper.emitted("enable")).toHaveLength(1);
-    await buttons[1]!.trigger("click");
-    expect(wrapper.emitted("disable")).toHaveLength(1);
-    expect(wrapper.find('[role="alert"]').text()).toBe(
-      "Error: 通信に失敗しました",
-    );
-  });
-  it("disables an existing subscription and shows errors", async () => {
-    const wrapper = mount(WebPushSettings, {
-      props: { ...props, subscribed: true, error: new Error("失敗") },
-    });
-    expect(button(wrapper).text()).toBe("通知を停止する");
-    await button(wrapper).trigger("click");
-    expect(wrapper.emitted("disable")).toHaveLength(1);
-    expect(wrapper.find('[role="alert"]').text()).toBe("Error: 失敗");
   });
 });
 
@@ -164,10 +97,12 @@ describe("ActivityView", () => {
   it("links each answer to the problem's answer history", () => {
     const wrapper = mount(ActivityView, {
       props: {
+        now,
         entries: [
           {
             problemCode: "B02",
             problemTitle: "コンテナ",
+            category: "Linux",
             maxScore: 300,
             answerId: 3,
             submittedAt: "2026-09-02T03:00:00Z",
@@ -181,9 +116,13 @@ describe("ActivityView", () => {
       query: { answer: "3" },
       hash: "#answer-history",
     });
-    expect(wrapper.find('[data-label="得点"]').text()).toBe("採点中 / 300");
     expect(
-      mount(ActivityView, { props: { entries: [] }, global }).text(),
+      [".problem-title", ".problem-wait", ".problem-score", ".problem-max"].map(
+        (cell) => wrapper.find(`a ${cell}`).text(),
+      ),
+    ).toEqual(["コンテナ#3", "12:00", "採点中", "/ 300"]);
+    expect(
+      mount(ActivityView, { props: { entries: [], now }, global }).text(),
     ).toContain("提出はありません。");
   });
 });

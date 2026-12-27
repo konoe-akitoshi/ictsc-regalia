@@ -1,0 +1,311 @@
+/* Colors and frame of the contestant site. They only set the variables of
+   @ictsc/ui/styles.css, so the admin site, which does not load this file,
+   keeps its own.
+   - The page is a quiet blue grey, and only what is written on or opens over
+     it is white (--write).
+   - Blue is where the team acts, red is what will not wait. */
+:root {
+  --paper: #e6ebed;
+  --write: #ffffff;
+  --ink: #17242b;
+  --muted: #50606a;
+  --line: #50606a;
+  --line-light: #9aa8b0;
+  --go: #0b57c4;
+  --go-hover: #08439a;
+  --on-go: #ffffff;
+  --hot: #b8391b;
+  --on-hot: #ffffff;
+  --off: #c5ced2;
+  --on-off: #3d4c55;
+
+  --accent: var(--hot);
+  --accent-surface: var(--go);
+  --accent-interactive: var(--go);
+  --accent-interactive-text: var(--on-go);
+  --accent-light: var(--ink);
+  --accent-pale: var(--paper);
+  --status-zero: var(--hot);
+  --status-zero-pale: var(--paper);
+  --status-partial: var(--ink);
+  --status-partial-pale: var(--paper);
+  --status-pending: var(--ink);
+  --status-pending-pale: var(--paper);
+  --status-complete: var(--ink);
+  --status-complete-pale: var(--paper);
+  --success: var(--ink);
+  --inverse: #17242b;
+  --disabled: var(--muted);
+  --disabled-hover: var(--ink);
+
+  /* The one look of anything pointed at, open or chosen. Opaque, so it is the
+     same color on the page and on a white panel. */
+  --pick: #d3dde2;
+
+  /* One frame for the header, every page and the footer, so nothing moves
+     sideways between a list and what it opens, and the room to spare is the
+     same on both sides. Type keeps its size; a larger screen gets a wider
+     frame, and what is in it goes from one column to two where it fits. */
+  --page-max-width: round(clamp(1184px, 70vw, 1504px), 8px);
+  --header-height: 56px;
+  /* The menu's own line, on narrow screens. */
+  --header-menu-height: 0px;
+}
+:root[data-theme="dark"] {
+  --paper: #141c20;
+  --write: #263238;
+  --ink: #e8eef0;
+  --muted: #a5b4bb;
+  --line: #a5b4bb;
+  --line-light: #52636c;
+  --go: #7db4ff;
+  --go-hover: #a3caff;
+  --on-go: #0d1a2b;
+  --hot: #ff9b7d;
+  --on-hot: #2b0d04;
+  --off: #2c383e;
+  --on-off: #a5b4bb;
+  --inverse: #263238;
+  --pick: #35454d;
+}
+@media (max-width: 1000px) {
+  :root {
+    --header-menu-height: 48px;
+  }
+}
+html {
+  scroll-padding-top: calc(
+    var(--header-height) + var(--header-menu-height) + 24px
+  );
+}
+.button-primary {
+  background: var(--go);
+  color: var(--on-go);
+}
+.button-primary:hover {
+  background: var(--go-hover);
+  color: var(--on-go);
+}
+.button-primary:disabled {
+  background: var(--off);
+  color: var(--on-off);
+  cursor: default;
+  opacity: 1;
+  text-decoration: none;
+}
+.form-grid :is(input, textarea),
+textarea,
+input:where(:not([type="checkbox"], [type="file"])) {
+  background: var(--write);
+}
+.form-grid :is(input, textarea) {
+  border-color: var(--line);
+  font-family: var(--sans-id);
+}
+.form-grid :is(input, textarea):disabled {
+  border-color: transparent;
+  background: var(--off);
+  color: var(--on-off);
+}
+textarea::placeholder {
+  color: var(--muted);
+}
+/* The path above already gives the page its top space. */
+.detail-page .detail-layout {
+  padding-top: 0;
+}
+@media (min-width: 1001px) {
+  .answer-section {
+    top: calc(var(--header-height) + 24px);
+    max-height: calc(100vh - var(--header-height) - 48px);
+  }
+}
+
+/* What every page is made of. A page adds only its columns.
+
+   A list fills the frame. Its columns share the room, so the eye steps from one
+   to the next instead of crossing a gap from the name to the number. */
+.list {
+  container: list / inline-size;
+}
+/* Lists that are read apart stand side by side where each is wide enough, as
+   a problem and its answer do. */
+.list-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr));
+  gap: 40px 48px;
+  align-items: start;
+}
+.list-row {
+  display: grid;
+  align-items: baseline;
+  min-height: 56px;
+  /* Every row and its rule reach past the text by the same 12px, so a color
+     fills one exactly while the text stays in line with the page. */
+  margin: 0 -12px;
+  padding: 16px 12px calc(16px - 1px);
+  border-bottom: 1px solid var(--line-light);
+  font-family: var(--sans-id);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+.list-row strong {
+  font-weight: 600;
+}
+.list-row small {
+  color: var(--muted);
+  font-size: var(--type-caption);
+  /* On the row's own baseline, smaller type must not stretch it. */
+  line-height: var(--leading-caption);
+}
+.list-heading {
+  height: 40px;
+  min-height: 0;
+  padding: 8px 12px calc(8px - 1px);
+  color: var(--muted);
+  font-size: var(--type-caption);
+}
+/* The row that is the team's own, open, now or pointed at. */
+a.list-row:hover,
+.list-row.is-picked {
+  background: var(--pick);
+}
+.list-row.is-picked :is(strong, small) {
+  color: var(--ink);
+  font-weight: 700;
+}
+.list-empty,
+.page-note {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--sans-id);
+}
+.button-secondary + .list-empty {
+  margin-top: 16px;
+}
+.page-note {
+  margin-bottom: 24px;
+}
+.unread-mark {
+  align-self: start;
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.is-unread .unread-mark {
+  background: var(--hot);
+}
+.popover-row .unread-mark {
+  align-self: center;
+}
+.list-row > .unread-mark {
+  justify-self: start;
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .list-row:not(.list-heading) {
+    min-height: 64px;
+  }
+  .list-row:is(.problem-row, .ranking-row):not(.list-heading) {
+    padding-top: 8px;
+    padding-bottom: calc(8px - 1px);
+  }
+}
+
+/* Buttons: the filled one sends, the outlined one does anything else, and the
+   underlined one is a small act on the thing it stands in. */
+.button-primary,
+.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  font-family: var(--sans-id);
+  font-size: var(--type-body);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.button-secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.button-secondary:hover {
+  background: var(--pick);
+  color: var(--ink);
+  text-decoration: none;
+}
+.button-secondary .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+.button-text {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--sans-id);
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.button-text:hover {
+  color: var(--ink);
+}
+button.bar-link {
+  border: 0;
+  background: none;
+}
+
+/* A page's second heading, as over the lists. */
+.problem-content h2:where(:not(.markdown *, .visually-hidden)),
+.profile-account h2 {
+  margin: 0 0 8px;
+  font-size: var(--type-body);
+  font-weight: 700;
+  line-height: var(--leading-body);
+  letter-spacing: 0;
+}
+.content-grid > .content-section {
+  padding: 0 0 40px;
+}
+.profile-account {
+  border: 0;
+  padding: 0;
+}
+.form-grid {
+  margin: 0;
+}
+/* Numbers are set in the text's own face; only code is mono. */
+.numeric {
+  font-family: inherit;
+}
+
+/* The footer ends the screen on a short page and the page on a long one. */
+.site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.site > main {
+  flex: 1 0 auto;
+  width: 100%;
+  padding-bottom: 64px;
+}
+/* A notice about the whole site stands on the header's edges. */
+.site > .state-message {
+  width: calc(100% - 2 * var(--page-gutter));
+  max-width: calc(var(--page-max-width) - 2 * var(--page-gutter));
+  margin: 16px auto 0;
+  padding: 16px;
+  font-family: var(--sans-id);
+}
+/* Text to read keeps a line of 45 characters. */
+main .markdown:where(:not(.problem-content *)) {
+  max-width: 720px;
+}

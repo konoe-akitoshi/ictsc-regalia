@@ -8,6 +8,7 @@
     "./markdown": "./markdown.ts",
     "./attachments": "./attachments.ts",
     "./textarea": "./textarea.ts",
+    "./theme": "./theme.ts",
     "./terminal-text": "./terminal-text.ts"
   },
   "scripts": {

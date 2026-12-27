@@ -33,7 +33,7 @@ async function submit(form: SignupForm) {
 }
 </script>
 <template>
-  <main class="workspace">
+  <main>
     <SignupView
       :registration-team-name="registrationTeam?.name"
       :initial-name="

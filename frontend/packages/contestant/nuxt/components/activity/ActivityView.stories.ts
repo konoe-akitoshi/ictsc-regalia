@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import ActivityView from "./ActivityView.vue";
 import { withContestantFrame } from "~/stories/decorators";
-import { activity } from "~/stories/fixtures";
+import { activity, fixedNow } from "~/stories/fixtures";
 
 const meta = {
   component: ActivityView,
@@ -11,7 +11,10 @@ const meta = {
     () => ({ template: "<main><story /></main>" }),
   ],
   parameters: { layout: "fullscreen", route: "/activity" },
-  args: { entries: activity },
+  args: {
+    now: fixedNow,
+    entries: activity,
+  },
 } satisfies Meta<typeof ActivityView>;
 export default meta;
 type Story = StoryObj<typeof meta>;

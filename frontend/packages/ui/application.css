@@ -154,109 +154,6 @@ button:disabled {
 .table-scroll {
   overflow-x: auto;
 }
-/* A problem's answers, in the reading column: the answer link takes two
-   columns, the time two and the score the rest. */
-@media (min-width: 761px) {
-  #answer-history .data-table {
-    table-layout: fixed;
-  }
-  #answer-history th:nth-child(1),
-  #answer-history th:nth-child(2) {
-    width: calc(var(--span-2) + var(--grid-gutter));
-  }
-  #answer-history th:nth-child(1) {
-    width: calc(var(--span-2) + var(--grid-gutter) / 2);
-  }
-}
-/* Submission history: the time takes columns 1-2, the problem 3-8, the
-   answer link 9-10 and the score 11-12. A cell's half gutter of padding
-   puts its text on the column line. */
-@media (min-width: 761px) {
-  .activity-table .data-table {
-    table-layout: fixed;
-  }
-  .activity-table th:nth-child(1) {
-    width: calc(var(--span-2) + var(--grid-gutter) / 2);
-  }
-  .activity-table th:nth-child(2) {
-    width: calc(var(--span-6) + var(--grid-gutter));
-  }
-  .activity-table th:nth-child(3) {
-    width: calc(var(--span-2) + var(--grid-gutter));
-  }
-}
-/* On eight columns every field takes two. */
-@media (max-width: 1000px) and (min-width: 761px) {
-  .activity-table th:nth-child(2) {
-    width: calc(var(--span-2) + var(--grid-gutter));
-  }
-}
-@media (max-width: 760px) {
-  .activity-table {
-    overflow-x: visible;
-  }
-  .activity-table .data-table,
-  .activity-table tbody {
-    display: block;
-    width: 100%;
-  }
-  .activity-table .data-table {
-    margin: 0;
-  }
-  .activity-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .activity-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "date date"
-      "problem problem"
-      "score answer";
-    gap: 8px 12px;
-    padding: 16px 0 calc(16px - 1px);
-    border-bottom: var(--table-rule);
-  }
-  .activity-table tbody td {
-    display: block;
-    min-width: 0;
-    height: auto;
-    padding: 0;
-    /* One rule under each submission, not one per field. */
-    box-shadow: none;
-    overflow-wrap: anywhere;
-  }
-  .activity-table tbody td:nth-child(1) {
-    grid-area: date;
-    color: var(--muted);
-    font-size: var(--type-caption);
-  }
-  .activity-table tbody td:nth-child(2) {
-    grid-area: problem;
-    font-weight: 600;
-  }
-  .activity-table tbody td:nth-child(3) {
-    grid-area: answer;
-    align-self: end;
-    text-align: right;
-  }
-  .activity-table tbody td:nth-child(4) {
-    grid-area: score;
-    align-self: end;
-    white-space: nowrap;
-  }
-  .activity-table tbody td:nth-child(4)::before {
-    content: attr(data-label) " ";
-    color: var(--muted);
-    font-size: var(--type-caption);
-    line-height: 0;
-  }
-}
 .state-message {
   padding: calc(24px - 1px);
   border: 1px solid var(--ink);
@@ -417,11 +314,6 @@ button:disabled {
   margin: 48px 0;
   padding-top: calc(8px - 1px);
   border-top: 1px solid var(--line-light);
-}
-.profile-logout {
-  min-height: 48px;
-  padding: 0 24px;
-  font-family: var(--sans-id);
 }
 .reading-copy > .markdown {
   line-height: inherit;
@@ -750,16 +642,6 @@ select {
 }
 .detail-page .content-section {
   border-top: 0;
-}
-.problem-rail a {
-  position: relative;
-}
-.problem-preview {
-  pointer-events: none;
-}
-.problem-rail a:focus-visible .problem-preview {
-  opacity: 1;
-  visibility: visible;
 }
 @media (max-width: 760px) {
   .workspace {

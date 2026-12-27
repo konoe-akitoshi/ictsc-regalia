@@ -48,13 +48,13 @@ function mountList(
   props: Partial<InstanceType<typeof ProblemListView>["$props"]> = {},
 ) {
   return mount(ProblemListView, {
-    props: { items, ...props },
+    props: { items, entries: [day1, day2], ...props },
     global: { stubs: { NuxtLink: RouterLinkStub } },
   });
 }
 
 const rowCodes = (wrapper: ReturnType<typeof mountList>) =>
-  wrapper.findAll("a.problem-row .problem-id b").map((b) => b.text());
+  wrapper.findAll("a.problem-row .problem-id").map((id) => id.text());
 const row = (wrapper: ReturnType<typeof mountList>, code: string) =>
   wrapper
     .findAllComponents(RouterLinkStub)
@@ -63,9 +63,10 @@ const row = (wrapper: ReturnType<typeof mountList>, code: string) =>
 describe("ProblemListView", () => {
   it("groups problems by section with open sections first", () => {
     const wrapper = mountList();
-    expect(
-      wrapper.findAll(".problem-day-heading").map((h) => h.text()),
-    ).toEqual(["2日目の問題", "1日目の問題"]);
+    expect(wrapper.findAll("h2").map((h) => h.text())).toEqual([
+      "2日目",
+      "1日目",
+    ]);
     expect(rowCodes(wrapper)).toEqual(["A02", "A03", "A01"]);
     expect(row(wrapper, "A01").classes()).toContain("is-answer-closed");
   });
@@ -80,20 +81,21 @@ describe("ProblemListView", () => {
     expect(rowCodes(wrapper)).toHaveLength(3);
   });
 
-  it("shows cooldown and pending badges", () => {
+  it("keeps the score with what it is out of, and the wait apart", () => {
     const wrapper = mountList({
       items: items.map((item) =>
-        item.problem.code === "A02"
-          ? { ...item, cooldownMinutes: 5 }
-          : item.problem.code === "A03"
-            ? { ...item, status: "pending" }
-            : item,
+        item.problem.code === "A03"
+          ? { ...item, status: "pending", cooldownMinutes: 5 }
+          : item,
       ),
     });
-    expect(row(wrapper, "A02").find(".problem-cooldown-badge").text()).toBe(
-      "再提出まで5分",
-    );
-    expect(row(wrapper, "A03").find(".problem-pending").text()).toBe("採点中");
+    const cells = (code: string) =>
+      [".problem-wait", ".problem-score", ".problem-max"].map((cell) =>
+        row(wrapper, code).find(cell).text(),
+      );
+    expect(cells("A02")).toEqual(["", "40", "/ 100"]);
+    expect(cells("A03")).toEqual(["5分後", "採点中", "/ 100"]);
+    expect(row(wrapper, "A01").text()).toContain("受付時間外");
   });
 
   it("shows the empty and error states", async () => {
@@ -117,16 +119,13 @@ describe("ProblemListView", () => {
         },
       ],
     });
-    expect(row(wrapper, "A03").find(".problem-pending").text()).toBe(
-      "提出済み",
-    );
+    expect(row(wrapper, "A03").find(".problem-score").text()).toBe("提出済み");
     expect(wrapper.text()).not.toContain("採点中");
-    expect(wrapper.find(".score-filter details").exists()).toBe(false);
     expect(
       wrapper
-        .findAll(".column-filter-menu fieldset")[0]!
+        .findAll(".problem-filter fieldset")[0]!
         .findAll("label")
-        .map((l) => l.text()),
+        .map((label) => label.text()),
     ).toEqual(["未回答", "提出済み"]);
   });
 });

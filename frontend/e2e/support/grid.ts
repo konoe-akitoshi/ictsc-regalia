@@ -17,27 +17,28 @@ export const layout = defineLayout({
     ".markdown :is(h1, h2, h3, h4)": [24, 20, 18, 17],
   },
   onColumns: [
-    { selector: "h1:not(.markdown h1)", from: 0 },
+    // A page inside a group is named after it: "大会案内 / ルール".
+    { selector: "h1:not(.markdown h1, .page-path h1)", from: 0 },
+    // Every list is made of the same rows, set on the first column.
+    { selector: ".list-row > :first-child", from: 0 },
+    // In a list the text is set in from the row's first cell.
     {
-      selector:
-        ".problem-row > :is(.problem-id, .problem-category, .problem-title)",
+      selector: ".markdown > :is(p, h2, h3):not(.list-row *)",
       from: 0,
     },
-    // On phones the score ends on the right margin instead.
-    { selector: ".problem-row > .problem-score", from: 761 },
-    { selector: ".ranking-row:not(.is-team) > :first-child", from: 761 },
-    { selector: ".schedule-table :is(th, td)", from: 761 },
-    { selector: ".markdown > :is(p, h2, h3)", from: 0 },
     { selector: ".markdown table.is-on-grid :is(th, td)", from: 0 },
   ],
   rows: [
     {
       row: "a.problem-row",
       cells: [
-        ".problem-id b",
-        ".problem-score-value b",
+        ".problem-id",
+        ".problem-title",
         ".problem-category",
-        ".problem-title-text",
+        ".problem-wait",
+        // What is seen of the score; a dash is followed by hidden text.
+        ".problem-score > :first-child",
+        ".problem-max",
       ],
       centeredFrom: 761,
     },
@@ -45,15 +46,15 @@ export const layout = defineLayout({
       row: ".ranking-row:not(.ranking-heading)",
       cells: [
         ".ranking-position",
-        ".ranking-team > strong",
-        ".ranking-team > small",
+        ".ranking-name > strong",
         ".ranking-own-marker",
+        ".ranking-organization",
         ".ranking-score",
       ],
       centeredFrom: 761,
     },
   ],
-  mayCut: [".rail-title", ".problem-title-text"],
+  mayCut: [".problem-title", ".problem-category", ".clock-part"],
   ignore: ["svg", ".visually-hidden", ".katex"],
 });
 

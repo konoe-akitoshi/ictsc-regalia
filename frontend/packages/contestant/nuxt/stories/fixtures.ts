@@ -1,5 +1,6 @@
 // Fake data for Storybook. It mirrors e2e/support/competition.ts and must not
 // contain real participant names because the Storybook is published.
+import { contestClock, upcomingEvents } from "~/features/schedule/clock";
 import type { ActivityEntry } from "~/features/activity";
 import type { Answer } from "~/features/answer";
 import type { Deployment } from "~/features/deployment";
@@ -201,6 +202,7 @@ export const activity: ActivityEntry[] = activityRows.map(
   ([problemCode, problemTitle, maxScore, answerId, score], index) => ({
     problemCode,
     problemTitle,
+    category: "ネットワーク",
     maxScore,
     answerId,
     submittedAt: new Date(fixedNow - index * 2_700_000).toISOString(),
@@ -243,3 +245,23 @@ export const teams: TeamProfile[] = [
     { name: "carol", displayName: "Carol", selfIntroduction: "" },
   ]),
 ];
+
+/** The header as it stands during the contest. */
+export const header = {
+  clock: contestClock(Object.values(sections), fixedNow),
+  events: upcomingEvents(Object.values(sections), problems, fixedNow),
+  now: fixedNow,
+  notices,
+  unreadSlugs: [notices[0]!.slug],
+  push: {
+    status: "unsubscribed" as const,
+    supported: true,
+    denied: false,
+    serverEnabled: true,
+    busy: false,
+    error: undefined,
+  },
+  ownRank: ranking.find((entry) => entry.teamCode === ownTeamCode)?.rank,
+  teamName: "KERNEL PANIC",
+  routeKey: "/problems",
+};

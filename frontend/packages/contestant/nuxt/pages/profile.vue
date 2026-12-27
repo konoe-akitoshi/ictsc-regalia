@@ -38,7 +38,7 @@ async function save(form: ProfileForm) {
 }
 </script>
 <template>
-  <main class="workspace">
+  <main>
     <ProfileView
       :profile="data ?? undefined"
       :pending="pending"

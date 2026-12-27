@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import PagePath from "~/components/PagePath.vue";
 useHead({ title: "ログイン" });
 </script>
 <template>
-  <main class="workspace">
-    <h1 class="page-title">ログイン</h1>
-    <p>競技に参加するDiscordアカウントでログインしてください。</p>
+  <main>
+    <PagePath group="ログイン" />
+    <p class="page-note">
+      競技に参加するDiscordアカウントでログインしてください。
+    </p>
     <div class="actions">
       <a class="button-primary" href="/api/v1/auth/discord?next=%2F"
         >Discordでログイン</a

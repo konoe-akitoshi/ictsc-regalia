@@ -9,8 +9,9 @@ import {
   mapDeployment,
 } from "~/features/deployment";
 import { draftKey, loadDraft, saveDraft } from "~/features/draft";
-import { fetchActivity } from "~/features/activity";
 import { remainingCooldownSeconds } from "~/features/problem/cooldown";
+import { groupProblems } from "~/features/problem/group";
+import { timeText } from "~/features/schedule/clock";
 import type { AttachmentFile } from "@ictsc/ui/attachments";
 import AnswerForm from "~/components/problem/AnswerForm.vue";
 import {
@@ -22,9 +23,7 @@ import {
 import AnswerHistory from "~/components/problem/AnswerHistory.vue";
 import DeploymentHistory from "~/components/problem/DeploymentHistory.vue";
 import ProblemHero from "~/components/problem/ProblemHero.vue";
-import ProblemRail, {
-  type ProblemRailItem,
-} from "~/components/problem/ProblemRail.vue";
+import PagePath from "~/components/PagePath.vue";
 import ResetDialog from "~/components/problem/ResetDialog.vue";
 definePageMeta({ key: (route) => route.fullPath });
 const route = useRoute();
@@ -40,9 +39,6 @@ const selectedAnswerNumber =
     : null;
 const { viewer } = useSession();
 const { data: competition } = await useCompetition();
-const { data: activity } = await useAsyncData("activity", () =>
-  fetchActivity(api),
-);
 // 回答履歴と再展開一覧は、全体の取得のほかに SSE や回答だけの取得でも
 // 更新される。全体の取得中にそれらが新しくなったら、古い取得結果で
 // 巻き戻さないよう、その時点の値を残す。
@@ -116,8 +112,6 @@ const body = ref(""),
   resetOpen = ref(false);
 const now = useClock(false),
   retryAt = ref(0);
-const displayNow = useClock();
-const problemCooldown = useProblemCooldown();
 const key = computed(() =>
   viewer.value?.state === "CONTESTANT"
     ? draftKey(viewer.value.profile.name, viewer.value.team.code, code)
@@ -157,36 +151,18 @@ const nextSubmittableAt = computed(() => {
 const cooldown = computed(() =>
   remainingCooldownSeconds(nextSubmittableAt.value, now.value),
 );
-const displayCooldown = computed(() =>
-  problemCooldown.remainingSeconds(
-    nextSubmittableAt.value,
-    displayNow.value,
-    data.value?.answers.metadata?.lastSubmittedAt,
-  ),
-);
-const cooldownMinutes = computed(() => Math.ceil(displayCooldown.value / 60));
 const resultsHidden = computed(
   () => competition.value?.ranking.hidden ?? false,
 );
-const railItems = computed<ProblemRailItem[]>(() =>
-  (competition.value?.problems ?? []).map((problem) => {
-    const latest = activity.value?.find(
-      (answer) => answer.problemCode === problem.code,
-    );
-    return {
-      problem,
-      cooldownMinutes:
-        problem.code === code
-          ? cooldownMinutes.value
-          : problemCooldown.remainingMinutes(
-              problem.nextSubmittableAt,
-              displayNow.value,
-              latest?.submittedAt,
-            ),
-      pending: !resultsHidden.value && !!latest && latest.score == null,
-      submitted: resultsHidden.value && !!latest,
-    };
-  }),
+// In the order of the list, sections still open first.
+const siblings = computed(() =>
+  groupProblems(competition.value?.problems ?? [])
+    .flatMap((group) => group.problems)
+    .map((problem) => ({
+      to: `/problems/${problem.code}`,
+      code: problem.code,
+      label: problem.title,
+    })),
 );
 const open = computed(() => {
   const s = data.value?.problem.submissionStatus;
@@ -194,6 +170,13 @@ const open = computed(() => {
     !!s?.isSubmittable &&
     (!s.submittableUntil || now.value < Date.parse(s.submittableUntil))
   );
+});
+const closedReason = computed(() => {
+  if (open.value || !data.value) return "";
+  const from = data.value.problem.submissionStatus?.submittableFrom;
+  return from && now.value < Date.parse(from)
+    ? `提出は${timeText(Date.parse(from), now.value)}から`
+    : "提出は終わりました";
 });
 async function submit() {
   sending.value = true;
@@ -294,19 +277,23 @@ const score = computed(
 </script>
 <template>
   <main>
+    <PagePath
+      group="問題"
+      group-to="/problems"
+      :name="code"
+      :current="`/problems/${code}`"
+      :items="siblings"
+      :heading="false"
+    />
     <RequestState :pending="pending && !data" :error="error" @retry="refresh"
       ><template v-if="data"
         ><div class="detail-layout">
-          <ProblemRail :items="railItems" :current-code="code" />
           <article class="problem-content">
             <ProblemHero
-              :code="code"
               :title="data.problem.title"
               :category="data.problem.category"
               :score="score"
               :max-score="data.problem.maxScore"
-              :cooldown-minutes="cooldownMinutes"
-              :open="open"
             />
             <div
               ref="contentGrid"
@@ -327,6 +314,7 @@ const score = computed(
                 v-model:height="answerHeight"
                 :container="contentGrid"
                 :open="open"
+                :closed-reason="closedReason"
                 :sending="sending"
                 :submitted="submitted"
                 :cooldown-seconds="cooldown"
@@ -348,6 +336,7 @@ const score = computed(
               <AnswerHistory
                 :problem-code="code"
                 :answers="data.answers.answers"
+                :now="now"
                 :results-hidden="resultsHidden"
                 :selected-answer-number="selectedAnswerNumber"
                 :selected-answer-body="data.selectedAnswer?.answerBody"

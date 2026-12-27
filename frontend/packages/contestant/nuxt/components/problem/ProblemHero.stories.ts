@@ -8,36 +8,25 @@ const meta = {
   decorators: [
     withContestantFrame(),
     () => ({
-      template: `<div class="detail-layout is-rail-hidden"><article class="problem-content"><story /></article></div>`,
+      template: `<div class="detail-layout"><article class="problem-content"><story /></article></div>`,
     }),
   ],
   parameters: { layout: "fullscreen", bodyClass: "detail-page" },
   args: {
-    code: "B02",
     title: "コンテナが起動を繰り返す",
     category: "サーバー",
     maxScore: 300,
-    cooldownMinutes: 0,
-    open: true,
   },
 } satisfies Meta<typeof ProblemHero>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Open: Story = {};
+export const Unscored: Story = {};
 
 export const Scored: Story = {
   args: {
     score: { markedScore: 180, penalty: 0, score: 180, maxScore: 300 },
   },
-};
-
-export const Cooldown: Story = {
-  args: { cooldownMinutes: 18 },
-};
-
-export const Closed: Story = {
-  args: { open: false },
 };
 
 export const LongTitle: Story = {

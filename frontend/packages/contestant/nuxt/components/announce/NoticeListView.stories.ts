@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { ref } from "vue";
 import NoticeListView from "./NoticeListView.vue";
-import WebPushSettings from "./WebPushSettings.vue";
 import { withContestantFrame } from "~/stories/decorators";
-import { notices } from "~/stories/fixtures";
+import { notices, fixedNow } from "~/stories/fixtures";
 
 const meta = {
   component: NoticeListView,
@@ -13,10 +12,14 @@ const meta = {
     () => ({ template: "<main><story /></main>" }),
   ],
   parameters: { layout: "fullscreen", route: "/announces" },
-  args: { notices, readSlugs: ["start"] },
+  args: {
+    now: fixedNow,
+    notices,
+    readSlugs: ["start"],
+  },
   // Toggle read state locally so the buttons work in the preview.
   render: (args) => ({
-    components: { NoticeListView, WebPushSettings },
+    components: { NoticeListView },
     setup() {
       const read = ref([...args.readSlugs]);
       const toggleRead = (slug: string) => {
@@ -29,12 +32,7 @@ const meta = {
       };
       return { args, read, toggleRead, markAllRead };
     },
-    template: `
-<NoticeListView v-bind="args" :read-slugs="read" @toggle-read="toggleRead" @mark-all-read="markAllRead">
-  <template #settings>
-    <WebPushSettings :subscribed="false" :supported="true" :server-enabled="true" :busy="false" />
-  </template>
-</NoticeListView>`,
+    template: `<NoticeListView v-bind="args" :read-slugs="read" @toggle-read="toggleRead" @mark-all-read="markAllRead" />`,
   }),
 } satisfies Meta<typeof NoticeListView>;
 export default meta;

@@ -25,70 +25,90 @@ const completedDeployment = {
   status: "COMPLETED",
 };
 
-test("トップバーではチーム名とログアウトを隠し、プロフィールへ案内する", async ({
+test("ヘッダーはどの幅でも収まり、チーム名とログアウトは設定の中にある", async ({
   page,
 }) => {
   const state = await installCompetitionApi(page);
   state.teamName = "千葉工大で、何を始めるつもりなのか。";
   state.impersonatedBy = "ぽいど";
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/problems");
-
   const header = page.locator(".competition-header");
-  const account = header.locator(".header-account");
-  await expect(account).toBeVisible();
-  expect(
-    await account.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
-  await expect(account).not.toContainText(
-    "千葉工大で、何を始めるつもりなのか。",
-  );
-  await expect(
-    account.getByRole("link", { name: "プロフィール" }),
-  ).toBeVisible();
-  await expect(
-    account.getByRole("button", { name: /ログアウト|代理操作を終了/ }),
-  ).toHaveCount(0);
-  await expect(header.locator(".mobile-menu summary")).toBeHidden();
-
-  await page.setViewportSize({ width: 1360, height: 900 });
-  await expect(account).toBeVisible();
-  await expect(
-    account.getByRole("link", { name: "プロフィール" }),
-  ).toBeHidden();
-  await expect(header.locator(".mobile-menu summary")).toBeVisible();
-  expect(
-    await header.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
-
-  await page.setViewportSize({ width: 1024, height: 768 });
-  expect(
-    await header.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
-  await header.locator(".mobile-menu summary").click();
-  await expect(header.locator(".mobile-menu nav")).toBeVisible();
-  await expect(
-    header
-      .locator(".mobile-menu")
-      .getByText("千葉工大で、何を始めるつもりなのか。", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    header.locator(".mobile-menu").getByRole("link", { name: "プロフィール" }),
-  ).toBeVisible();
-  await expect(
-    header
-      .locator(".mobile-menu")
-      .getByRole("button", { name: /ログアウト|代理操作を終了/ }),
-  ).toHaveCount(0);
+  const settings = header.locator(".header-settings");
+  for (const width of [1440, 1100, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(settings.locator("summary")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      `${width}px`,
+    ).toBe(true);
+    await expect(settings.getByText(state.teamName)).toBeHidden();
+    await settings.locator("summary").click();
+    await expect(settings.getByText(state.teamName)).toBeVisible();
+    await expect(
+      settings.getByRole("link", { name: "プロフィール" }),
+    ).toBeVisible();
+    await expect(
+      settings.getByRole("button", { name: "ログアウト" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
   await page.goto("/profile");
-  await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "ログアウト" }),
+  ).toBeVisible();
   await expect(page.getByText(/代理操作|代理ログイン/)).toHaveCount(0);
+});
+
+test("ヘッダーで開くものは、反応も行の埋まり方も同じ", async ({ page }) => {
+  await installCompetitionApi(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/problems");
+    const looks = new Set<string>();
+    for (const name of [
+      "competition-clock",
+      "header-notices",
+      "header-settings",
+      "problem-filter",
+    ]) {
+      const popover = page.locator(`.${name}`);
+      const trigger = popover.locator("summary");
+      // The clock's panel lies over the filter.
+      if (name === "problem-filter") await page.keyboard.press("Escape");
+      await trigger.click();
+      const panel = popover.locator(".popover-panel");
+      await expect(panel).toBeVisible();
+      // Opening one closes the others.
+      await expect(page.locator(".popover-panel:visible")).toHaveCount(1);
+      const { look, gaps, spill } = await popover.evaluate((root) => {
+        const trigger = root.querySelector("summary")!;
+        const panel = root.querySelector(".popover-panel")!;
+        const box = panel.getBoundingClientRect();
+        const parts = [
+          ...panel.querySelectorAll(".popover-row, .popover-heading"),
+        ].map((part) => part.getBoundingClientRect());
+        const edges = [box.top, ...parts.flatMap((p) => [p.top, p.bottom])];
+        const gaps = [];
+        for (let i = 0; i < edges.length; i += 2)
+          if (edges[i + 1] != null) gaps.push(edges[i + 1]! - edges[i]!);
+        return {
+          look: [
+            getComputedStyle(trigger).backgroundColor,
+            Math.round(box.top - trigger.getBoundingClientRect().bottom),
+          ].join(" "),
+          gaps,
+          spill: Math.max(-box.left, box.right - window.innerWidth),
+        };
+      });
+      looks.add(look);
+      // Rows meet each other and the edges: only 1px rules lie between them.
+      expect(Math.max(...gaps), `${name} ${width}px`).toBeLessThanOrEqual(1.1);
+      expect(spill).toBeLessThanOrEqual(0);
+    }
+    expect([...looks]).toHaveLength(1);
+  }
 });
 
 function requestBody(request: Request): unknown {
@@ -106,15 +126,17 @@ test("ヘッダーの残り時間は開催期間から計算する", async ({ pa
   );
   await page.goto("/problems");
   const clock = page.locator(".competition-clock");
-  await expect(clock.locator("span")).toHaveText("本日の残り時間");
-  await expect(clock.locator("time")).toHaveText("02:13:48");
+  const left = clock.getByRole("timer");
+  await expect(left).toHaveText("2:13");
+  await expect(clock.locator(".clock-seconds")).toHaveText("48");
+  await expect(clock.locator(".clock-until")).toHaveText(/^〜\u2060?14:13$/);
   await page.clock.setFixedTime(new Date("2026-09-02T13:00:00+09:00"));
-  await expect(clock.locator("time")).toHaveText("01:13:48");
+  await expect(left).toHaveText("1:13");
   await page.reload();
-  await expect(clock.locator("time")).toHaveText("01:13:48");
+  await expect(left).toHaveText("1:13");
 });
 
-test("問題一覧と問題ナビゲーションは見出し・得点・問題名をコンパクトに表示する", async ({
+test("問題一覧は狭い画面に収まり、問題ページは道筋から切り替えられる", async ({
   page,
 }, testInfo) => {
   await installCompetitionApi(page);
@@ -122,17 +144,11 @@ test("問題一覧と問題ナビゲーションは見出し・得点・問題�
   await page.goto("/problems");
   const listRow = page.locator("a.problem-row").first();
   await expect(listRow.locator(".problem-title")).toBeVisible();
-  expect(
-    await listRow
-      .locator(".problem-title")
-      .evaluate((element) => getComputedStyle(element).textDecorationLine),
-  ).toBe("none");
+  const color = () =>
+    listRow.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const resting = await color();
   await listRow.hover();
-  expect(
-    await listRow
-      .locator(".problem-title-text")
-      .evaluate((element) => getComputedStyle(element).textDecorationLine),
-  ).toBe("underline");
+  expect(await color()).not.toBe(resting);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -140,48 +156,27 @@ test("問題一覧と問題ナビゲーションは見出し・得点・問題�
   ).toBe(true);
 
   await page.goto("/problems/B02");
-  const rail = page.getByRole("navigation", { name: "問題ナビゲーション" });
-  await expect(rail.getByRole("link", { name: "問題一覧" })).toBeVisible();
-  const stage = rail.getByRole("heading", { name: "ステージ: 2日目" });
-  await expect(stage).toBeVisible();
-  await expect(stage.locator(".rail-stage-label")).toHaveText("2日目");
-  const problemLink = rail.locator('a[href="/problems/B02"]');
-  await expect(problemLink.locator(".rail-title")).toHaveText(
-    "コンテナが起動を繰り返す",
-  );
-  await expect(problemLink.locator(".rail-score")).toContainText("300");
-  expect(
-    await problemLink
-      .locator("b")
-      .first()
-      .evaluate((element) => getComputedStyle(element).textDecorationLine),
-  ).toBe("none");
+  const nav = page.getByRole("navigation", { name: "問題を切り替える" });
+  await expect(nav).toBeHidden();
+  await page.locator(".path-switcher summary").click();
+  const current = nav.locator('a[href="/problems/B02"]');
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).toHaveText(/B02\s*コンテナが起動を繰り返す/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await expect
-    .poll(async () =>
-      rail.evaluate((container) => {
-        const active = container.querySelector('[aria-current="page"]');
-        if (!active) return false;
-        const railBounds = container.getBoundingClientRect();
-        const activeBounds = active.getBoundingClientRect();
-        return (
-          activeBounds.left >= railBounds.left &&
-          activeBounds.right <= railBounds.right
-        );
-      }),
-    )
-    .toBe(true);
   await page.screenshot({
-    path: testInfo.outputPath("problem-rail-mobile.png"),
+    path: testInfo.outputPath("problem-switcher-mobile.png"),
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({
-    path: testInfo.outputPath("problem-rail-desktop.png"),
+    path: testInfo.outputPath("problem-switcher-desktop.png"),
   });
+  await nav.locator('a[href="/problems/A04"]').click();
+  await expect(page).toHaveURL(/\/problems\/A04$/);
+  await expect(nav).toBeHidden();
 });
 
 test("viewerから問題を開き、再展開のQUEUED表示をSSEで完了へ更新する", async ({
@@ -302,7 +297,7 @@ test("viewerから問題を開き、再展開のQUEUED表示をSSEで完了へ�
     timeout: 20000,
   });
   await expect(
-    page.getByRole("heading", { name: "A01:Reliable DNS." }),
+    page.getByRole("heading", { name: "Reliable DNS" }),
   ).toBeVisible();
   await expect(page.getByText("Keep DNS available.")).toBeVisible();
   const redeployButton = page.getByRole("button", { name: "環境をリセット" });
@@ -618,12 +613,7 @@ test("Nuxtの問題一覧、下書き復元、利用者分離とモバイル表�
   await expect(page.locator(".problem-score").first()).not.toContainText(
     "採点中",
   );
-  await page
-    .locator(".problem-heading")
-    .first()
-    .locator("summary")
-    .nth(2)
-    .click();
+  await page.locator(".problem-filter summary").click();
   await page.getByRole("checkbox", { name: "ネットワーク" }).first().check();
   await expect(page.locator(".problem-row:not(.problem-heading)")).toHaveCount(
     4,
@@ -710,39 +700,6 @@ test("Nuxtの問題一覧、下書き復元、利用者分離とモバイル表�
   });
 });
 
-test("問題ナビゲーションのプレビューは採点状態を表示する", async ({ page }) => {
-  await installCompetitionApi(page);
-  await page.route("**/api/v1/contestant/problems/A02/answers", (route) =>
-    fulfillJson(route, {
-      answers: [
-        {
-          number: 2,
-          type: "DESCRIPTIVE",
-          submitted_at: requestedAt,
-          score: null,
-          content_commit: commit,
-        },
-      ],
-      submit_interval_seconds: 1200,
-      last_submitted_at: requestedAt,
-    }),
-  );
-  await page.goto("/problems/A04");
-  const rail = page.getByRole("navigation", { name: "問題ナビゲーション" });
-  for (const [problem, status] of [
-    ["A01", "採点済み"],
-    ["A02", "最新の提出を採点中"],
-    ["A04", "未回答"],
-  ]) {
-    const link = rail.locator(`a[href="/problems/${problem}"]`);
-    await link.hover();
-    await expect(link.locator(".problem-preview .preview-status")).toHaveText(
-      status,
-    );
-    await expect(link.locator(".problem-preview")).toBeVisible();
-  }
-});
-
 test("問題一覧は採点中の問題に採点中と表示する", async ({ page }) => {
   await installCompetitionApi(page);
   await page.route("**/api/v1/contestant/problems/A02/answers", (route) =>
@@ -763,8 +720,8 @@ test("問題一覧は採点中の問題に採点中と表示する", async ({ pa
   await page.goto("/problems");
   const row = (code: string) =>
     page.locator(`a.problem-row[href="/problems/${code}"]`);
-  await expect(row("A02").locator(".problem-pending")).toHaveText("採点中");
-  await expect(row("A04").locator(".problem-pending")).toHaveCount(0);
+  await expect(row("A02").locator(".problem-score")).toHaveText("採点中");
+  await expect(row("A04").locator(".problem-score small")).toHaveCount(0);
 });
 
 test("二次予選モードでは最終公開まで採点結果と順位を表示しない", async ({
@@ -789,9 +746,9 @@ test("二次予選モードでは最終公開まで採点結果と順位を表�
   await page.goto("/problems");
   const row = (code: string) =>
     page.locator(`a.problem-row[href="/problems/${code}"]`);
-  await expect(row("A02").locator(".problem-pending")).toHaveText("提出済み");
+  await expect(row("A02").locator(".problem-score")).toHaveText("提出済み");
   await expect(page.getByText("採点中")).toHaveCount(0);
-  await expect(page.locator(".header-ranking")).toHaveCount(0);
+  await expect(page.locator(".header-rank")).toHaveCount(0);
   await page.goto("/ranking");
   await expect(
     page.getByText("順位は最終結果の公開後に表示されます"),
@@ -827,20 +784,20 @@ test("二次予選モードではチームメイトの提出をSSEで再読み�
   const row = (code: string) =>
     page.locator(`a.problem-row[href="/problems/${code}"]`);
   await expect(row("A02")).toBeVisible();
-  await expect(row("A02").locator(".problem-pending")).toHaveCount(0);
-  await expect(row("A04").locator(".problem-pending")).toHaveCount(0);
+  await expect(row("A02").locator(".problem-score small")).toHaveCount(0);
+  await expect(row("A04").locator(".problem-score small")).toHaveCount(0);
 
   // 初期取得の後、購読が始まる前の提出は ready をきっかけに取り直す。
   answers.A02 = [submitted(1)];
   await emitSse(page, "/api/v1/contestant/answers/stream", "ready", {});
-  await expect(row("A02").locator(".problem-pending")).toHaveText("提出済み");
+  await expect(row("A02").locator(".problem-score")).toHaveText("提出済み");
 
   answers.A04 = [submitted(1)];
   await emitSse(page, "/api/v1/contestant/answers/stream", "answer", {
     problem_code: "A04",
     answer_number: 1,
   });
-  await expect(row("A04").locator(".problem-pending")).toHaveText("提出済み");
+  await expect(row("A04").locator(".problem-score")).toHaveText("提出済み");
   await expect(page.getByText("読み込み中…")).toHaveCount(0);
 });
 
@@ -853,7 +810,9 @@ test("問題一覧の文字の下端は、状態の有無によらずどの行�
   for (const width of [1440, 1200, 900]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/problems");
-    await expect(page.locator(".problem-cooldown-badge")).toHaveCount(1);
+    await expect(
+      page.locator("a.problem-row .problem-wait", { hasText: "分後" }),
+    ).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     const rows = await page.locator("a.problem-row").evaluateAll((elements) =>
       elements.map((row) => {
@@ -867,26 +826,21 @@ test("問題一覧の文字の下端は、状態の有無によらずどの行�
           mark.remove();
           return y;
         };
-        const badge = row.querySelector(".problem-cooldown-badge");
         return {
           height: row.getBoundingClientRect().height,
           baselines: [
-            ".problem-id b",
-            ".problem-score-value b",
-            ".problem-category",
-            ".problem-title-text",
+            ".problem-id",
+            ".problem-title",
+            ".problem-wait",
+            ".problem-score",
+            ".problem-max",
           ].map(baseline),
-          spill: badge
-            ? badge.getBoundingClientRect().right -
-              badge.parentElement!.getBoundingClientRect().right
-            : 0,
         };
       }),
     );
     const expected = rows[0]!.baselines[0]!;
     for (const row of rows) {
       expect(row.height).toBe(rows[0]!.height);
-      expect(row.spill).toBeLessThanOrEqual(0);
       for (const y of row.baselines)
         expect(Math.abs(y - expected)).toBeLessThan(0.6);
     }
@@ -912,12 +866,10 @@ test("以前のデモで止めた時計が残っていても、待ち時間は�
     ),
   );
   await page.goto("/problems");
-  await expect(page.locator(".competition-clock span")).toHaveText(
-    "デモモード",
-  );
-  await expect(page.locator(".problem-cooldown-badge")).toHaveText(
-    "再提出まで10分",
-  );
+  await expect(page.locator(".clock-part b")).toHaveText("デモ");
+  await expect(
+    page.locator('a[href="/problems/A02"] .problem-wait'),
+  ).toHaveText("10分後");
 });
 
 test("本文は右端まで揃い、字間が広がりすぎる段落だけ左揃えにする @layout", async ({
@@ -956,7 +908,9 @@ test("本文は右端まで揃い、字間が広がりすぎる段落だけ左�
   }
 });
 
-test("再提出待ちの間は採点中ではなく待ち時間を表示する", async ({ page }) => {
+test("再提出待ちの間は、採点中とは別の列に待ち時間を表示する", async ({
+  page,
+}) => {
   await installCompetitionApi(page, {
     nextSubmittableAt: { A02: "2026-09-02T12:10:00+09:00" },
   });
@@ -977,26 +931,16 @@ test("再提出待ちの間は採点中ではなく待ち時間を表示する",
   );
   await page.goto("/problems");
   const row = page.locator('a.problem-row[href="/problems/A02"]');
-  await expect(row.locator(".problem-cooldown-badge")).toHaveText(
-    "再提出まで10分",
-  );
-  await expect(row.locator(".problem-pending")).toHaveCount(0);
+  await expect(row.locator(".problem-wait")).toHaveText("10分後");
+  await expect(row.locator(".problem-score")).toHaveText("採点中");
   await expect(
-    page.locator('a.problem-row[href="/problems/A04"] .problem-cooldown-badge'),
-  ).toHaveCount(0);
-
-  await page.goto("/problems/A04");
-  const link = page
-    .getByRole("navigation", { name: "問題ナビゲーション" })
-    .locator('a[href="/problems/A02"]');
-  await expect(link.locator(".rail-cooldown")).toHaveText("再提出まで10分");
-  await expect(link.locator(".rail-pending")).toHaveCount(0);
-  const plain = page
-    .getByRole("navigation", { name: "問題ナビゲーション" })
-    .locator('a[href="/problems/B02"]');
-  expect((await link.boundingBox())?.height).toBe(
-    (await plain.boundingBox())?.height,
-  );
+    page.locator('a.problem-row[href="/problems/A04"] .problem-wait'),
+  ).toHaveText("");
+  // The clock tells the same, and leads there.
+  await page.locator(".competition-clock summary").click();
+  await page.locator('.clock-event[href="/problems/A02"]').click();
+  await expect(page).toHaveURL(/\/problems\/A02$/);
+  await expect(page.locator(".answer-state")).toContainText("再提出まで");
 });
 
 test.describe("タッチ操作での保存状態", () => {
@@ -1078,11 +1022,6 @@ test("Markdownの見出しはh1からh4の順に小さくなり、ページの�
   expectDescending(problemSizes);
   // The text runs at 16px, so no heading may fall below it.
   expect(problemSizes[3]).toBeGreaterThanOrEqual(16);
-  // The page's own section heading keeps its style.
-  await expect(page.getByRole("heading", { name: "回答" })).toHaveCSS(
-    "font-size",
-    "20px",
-  );
 
   await page
     .getByLabel("回答", { exact: true })
@@ -1255,8 +1194,8 @@ test("問題文の見出し・箇条書き・表・コード・引用・区切�
 // @layout の付いたテストは Safari と同じ系統の WebKit でも走る（playwright.config.ts）。
 for (const paths of [
   ["/problems", "/problems/B02", "/problems/A01"],
-  ["/ranking", "/schedule", "/activity"],
-  ["/announces", "/profile", "/rule", "/teams"],
+  ["/ranking", "/guide", "/activity"],
+  ["/announces", "/profile", "/guide/rule", "/guide/teams"],
 ])
   test(`箱・罫線・列・文字の下端・文字サイズがグリッドを守る @layout ${paths.join(" ")}`, async ({
     page,
@@ -1283,7 +1222,7 @@ test("ログイン前の画面もグリッドを守る @layout", async ({ page }
     fulfillJson(route, { viewer: { state: "ANONYMOUS" } }),
   );
   await expectOnGrid(page, ["/signin/"]);
-  expect((await page.locator("header").first().boundingBox())!.height).toBe(48);
+  expect((await page.locator("header").first().boundingBox())!.height).toBe(56);
 });
 
 test("ヘッダーのメニューは、どのページでも同じ位置にある", async ({ page }) => {
@@ -1293,7 +1232,7 @@ test("ヘッダーのメニューは、どのページでも同じ位置にあ�
     const left: number[] = [];
     for (const path of ["/problems", "/problems/B02"]) {
       await page.goto(path);
-      const link = page.locator("header a.header-nav-primary:visible").first();
+      const link = page.locator(".header-menu a").first();
       await expect(link).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       left.push((await link.boundingBox())!.x);
@@ -1302,7 +1241,20 @@ test("ヘッダーのメニューは、どのページでも同じ位置にあ�
   }
 });
 
-test("提出履歴とスケジュールの表は、どの幅でも本文の幅に収まる", async ({
+test("前のURLを開いても、大会案内の同じページに着く", async ({ page }) => {
+  await installCompetitionApi(page);
+  for (const [from, to, name] of [
+    ["/schedule", "/guide", "スケジュール"],
+    ["/rule", "/guide/rule", "ルール"],
+    ["/teams", "/guide/teams", "チーム"],
+  ] as const) {
+    await page.goto(from);
+    await expect(page).toHaveURL(new RegExp(`${to}/?$`));
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+  }
+});
+
+test("提出履歴とスケジュールの一覧は、どの幅でも本文の幅に収まる", async ({
   page,
 }) => {
   await installCompetitionApi(page, {
@@ -1312,12 +1264,12 @@ test("提出履歴とスケジュールの表は、どの幅でも本文の幅�
       ],
     },
   });
-  for (const path of ["/activity", "/schedule"])
+  for (const path of ["/activity", "/guide"])
     for (const width of [1440, 1000, 761, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
-      const table = page.locator(".data-table");
-      await expect(table.locator("tbody tr").first()).toBeVisible();
+      const table = page.locator(".list");
+      await expect(table.locator(".list-row").nth(1)).toBeVisible();
       expect(
         await table.evaluate(
           (element) =>
@@ -1351,9 +1303,9 @@ test("表の罫線は、暗い表示でもどのページでも同じ太さと�
   const rules = new Set<string>();
   for (const [path, rows] of [
     ["/problems", ".problem-row"],
-    ["/problems/B02", ".markdown :is(th, td), .problem-rail-group > a"],
+    ["/problems/B02", ".markdown :is(th, td)"],
     ["/ranking", ".ranking-row:not(.ranking-heading)"],
-    ["/schedule", ".data-table :is(th, td)"],
+    ["/guide", ".schedule-list .list-row"],
     ["/announces", ".notice-entry"],
   ] as const) {
     await page.goto(path);
@@ -1372,15 +1324,132 @@ test("表の罫線は、暗い表示でもどのページでも同じ太さと�
     ))
       rules.add(rule);
   }
-  expect([...rules]).toEqual(["1px rgb(74, 74, 74)"]);
+  expect([...rules]).toEqual(["1px rgb(82, 99, 108)"]);
 });
 
-test("取り込める上限の長さの題名とカテゴリでも、一覧の行は増えず重ならない", async ({
+test("ヘッダー、一覧、問題、フッターは、どの画面幅でも同じ左端に立つ", async ({
+  page,
+}) => {
+  await installCompetitionApi(page);
+  for (const width of [390, 1000, 1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = new Set<number>();
+    for (const path of ["/problems", "/problems/B02", "/guide", "/profile"]) {
+      await page.goto(path);
+      for (const part of [".page-path", ".brand", ".site-footer span"]) {
+        const element = page.locator(part).first();
+        await expect(element).toBeVisible();
+        left.add(Math.round((await element.boundingBox())!.x));
+      }
+    }
+    expect([...left], `${width}px`).toHaveLength(1);
+    // 余りは左右に同じだけ。
+    const text = await page.locator(".page-path").evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      // body は、スクロールバーのために空けてある分を含まない。
+      const body = document.body.getBoundingClientRect();
+      return {
+        sides: left - body.left - (body.right - right),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(Math.abs(text.sides)).toBeLessThan(1);
+    expect(text.overflow).toBeLessThanOrEqual(0);
+  }
+});
+
+test("終了が何日も先で時計が長くても、メニューや設定に重ならない", async ({
+  page,
+}) => {
+  await installCompetitionApi(page);
+  await page.route("**/runtime-config.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: "window.__ICTSC_RUNTIME_CONFIG__={demoMode:false};",
+    }),
+  );
+  await page.clock.setFixedTime(new Date("2026-08-03T09:00:00+09:00"));
+  for (const width of [320, 390, 761, 1001, 1100, 1184, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/problems");
+    await expect(page.locator(".clock-left")).toContainText("日");
+    const overlaps = await page.locator(".header-bar").evaluate((bar) => {
+      const boxes = [
+        ...bar.querySelectorAll(
+          ".brand, a.bar-link, .competition-clock, .popover-trigger",
+        ),
+      ]
+        .filter((element) => !element.closest(".popover-panel"))
+        .map((element) => ({
+          name: element.className,
+          element,
+          box: element.getBoundingClientRect(),
+        }))
+        .filter(({ box }) => box.width);
+      return boxes.flatMap((a, index) =>
+        boxes
+          .slice(index + 1)
+          .filter(
+            (b) =>
+              !a.element.contains(b.element) &&
+              !b.element.contains(a.element) &&
+              a.box.left < b.box.right - 0.5 &&
+              b.box.left < a.box.right - 0.5 &&
+              a.box.top < b.box.bottom - 0.5 &&
+              b.box.top < a.box.bottom - 0.5,
+          )
+          .map((b) => `${a.name} × ${b.name}`),
+      );
+    });
+    expect(overlaps, `${width}px`).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      `${width}px`,
+    ).toBe(true);
+    if (process.env.SHOT)
+      await page.screenshot({
+        path: `${process.env.SHOT}/clock-${width}.png`,
+        clip: { x: 0, y: 0, width, height: 112 },
+      });
+  }
+});
+
+test("大きな画面でも、回答欄の角はポインターに付いてくる", async ({ page }) => {
+  await installCompetitionApi(page);
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await page.goto("/problems/B02");
+  const handle = page.locator(".answer-resizer").first();
+  await expect(handle).toBeVisible();
+  const before = (await handle.boundingBox())!;
+  await page.mouse.move(before.x + 10, before.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(before.x - 190, before.y - 90, { steps: 5 });
+  await page.mouse.up();
+  const after = (await handle.boundingBox())!;
+  expect(Math.abs(before.x - after.x - 200)).toBeLessThan(3);
+  // 高さは8pxの刻みなので、そのぶんだけ離れてよい。
+  expect(Math.abs(before.y - after.y - 100)).toBeLessThan(12);
+});
+
+test("フッターは、短いページでは画面の下端にある", async ({ page }) => {
+  await installCompetitionApi(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/guide");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const box = (await page.locator(".site-footer").boundingBox())!;
+    expect(box.y + box.height).toBe(900);
+  }
+});
+
+test("取り込める上限の長さの題名とカテゴリでも、一覧の行は増えない", async ({
   page,
 }) => {
   // backend/internal/adapter/github/content_master.go の上限。
   const longest = { title: "漢".repeat(20), category: "漢".repeat(8) };
-  // B02 は受付中、A01 は受付時間外で題名の前にラベルが付く。
+  // B02 は受付中、A01 は受付時間外。
   await installCompetitionApi(page, { labels: { B02: longest, A01: longest } });
   for (const width of [1440, 1280, 1024, 900, 768, 375]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1389,22 +1458,14 @@ test("取り込める上限の長さの題名とカテゴリでも、一覧の�
     await page.evaluate(() => document.fonts.ready);
     const rows = await page.locator("a.problem-row").evaluateAll((elements) =>
       elements.map((row) => {
-        const range = document.createRange();
-        range.selectNodeContents(row.querySelector(".problem-category")!);
-        const category = range.getBoundingClientRect();
-        const title = row
-          .querySelector(".problem-title")!
-          .getBoundingClientRect();
-        const text = row.querySelector(".problem-title-text")!;
+        const title = row.querySelector(".problem-title")!;
         return {
           height: row.getBoundingClientRect().height,
-          apart: category.right <= title.left || category.top >= title.bottom,
-          whole: text.scrollWidth <= text.clientWidth,
+          whole: title.scrollWidth <= title.clientWidth,
         };
       }),
     );
     expect(new Set(rows.map((row) => row.height)).size, `${width}px`).toBe(1);
-    expect(rows.every((row) => row.apart)).toBe(true);
     if (width >= 1024) expect(rows.every((row) => row.whole)).toBe(true);
     if (width < 1280) continue;
     await page.goto("/problems/B02");
@@ -1455,7 +1516,7 @@ test("回答欄を広げて本文が狭くなると、表も本文の幅に収�
   page,
 }) => {
   await installCompetitionApi(page, { problemBodies: { B02: wideTable } });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto("/problems/B02");
   const table = page.locator(".markdown table.is-on-grid");
   await expect(table).toBeVisible();

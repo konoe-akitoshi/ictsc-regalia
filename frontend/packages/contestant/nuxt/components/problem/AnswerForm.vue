@@ -3,7 +3,6 @@ import { computed, ref, watch } from "vue";
 import MarkdownContent from "@ictsc/ui/components/MarkdownContent.vue";
 import { answerLength, type AttachmentFile } from "@ictsc/ui/attachments";
 import TabHint from "@ictsc/ui/components/TabHint.vue";
-import UiIcon from "@ictsc/ui/components/UiIcon.vue";
 import { useTabIndent } from "@ictsc/ui/textarea";
 import AnswerAttachments from "./AnswerAttachments.vue";
 import AnswerConfirmDialog from "./AnswerConfirmDialog.vue";
@@ -22,6 +21,8 @@ const props = defineProps<{
   container?: HTMLElement | null;
   /** Answers are being accepted now. */
   open: boolean;
+  /** Why they are not: too early, or over. */
+  closedReason?: string;
   sending: boolean;
   submitted: boolean;
   /** Seconds until the team can answer again; 0 when not cooling down. */
@@ -89,8 +90,17 @@ function confirm() {
       @dragover="ignoreFileDrop"
       @drop="ignoreFileDrop"
     >
-      <div class="answer-heading-row">
-        <h2>回答</h2>
+      <h2 class="visually-hidden">回答</h2>
+      <label class="visually-hidden" for="answer">回答</label>
+      <!-- Attached to the field they switch, at the corner where reading and
+           writing start. -->
+      <div class="answer-views" role="group" aria-label="回答欄の表示">
+        <button type="button" :aria-pressed="!preview" @click="preview = false">
+          編集
+        </button>
+        <button type="button" :aria-pressed="preview" @click="preview = true">
+          プレビュー
+        </button>
         <div class="answer-heading-tools">
           <p v-if="saveError" role="alert">{{ saveError }}</p>
           <span v-else-if="savedAt" class="draft-save-status">
@@ -120,30 +130,8 @@ function confirm() {
               }}</time>
             </span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            class="answer-preview-switch"
-            :class="{ 'is-on': preview }"
-            :aria-checked="preview"
-            aria-label="プレビュー"
-            :title="preview ? '編集に戻る' : 'プレビューを表示'"
-            @click="preview = !preview"
-          >
-            <span
-              class="answer-preview-option"
-              :class="{ 'is-active': !preview }"
-              ><UiIcon name="pencil"
-            /></span>
-            <span
-              class="answer-preview-option"
-              :class="{ 'is-active': preview }"
-              ><UiIcon name="eye"
-            /></span>
-          </button>
         </div>
       </div>
-      <label class="visually-hidden" for="answer">回答</label>
       <div class="answer-edit-area">
         <div v-show="!preview" class="answer-editor">
           <textarea
@@ -183,15 +171,24 @@ function confirm() {
           :field="editor"
         />
       </div>
-      <p
-        id="answer-length"
-        class="answer-length"
-        :class="{ 'is-over': remaining < 0 }"
-        aria-live="polite"
-      >
-        {{ length.toLocaleString() }} / {{ maxLength.toLocaleString() }} 文字
-        <span class="visually-hidden">（改行を除く）</span>
-      </p>
+      <!-- One line that is always there, so nothing moves when it speaks. -->
+      <div class="answer-state">
+        <p v-if="!open" role="status">{{ closedReason }}</p>
+        <p v-else-if="cooldownSeconds" role="status">
+          {{ submitted ? "提出しました。" : "" }}再提出まで
+          {{ Math.floor(cooldownSeconds / 60) }}分{{ cooldownSeconds % 60 }}秒
+        </p>
+        <p v-else-if="submitted" role="status">回答を提出しました</p>
+        <p
+          id="answer-length"
+          class="answer-length"
+          :class="{ 'is-over': remaining < 0 }"
+          aria-live="polite"
+        >
+          {{ length.toLocaleString() }} / {{ maxLength.toLocaleString() }} 文字
+          <span class="visually-hidden">（改行を除く）</span>
+        </p>
+      </div>
       <AnswerAttachments
         v-if="allowAttachments"
         v-model="attachments"
@@ -200,13 +197,6 @@ function confirm() {
         :sending="sending"
         :container="props.container ?? null"
       />
-      <p v-if="submitted" role="status">回答を提出しました</p>
-      <p v-if="cooldownSeconds" role="status" class="answer-cooldown">
-        再提出まで
-        <span class="numeric">{{ Math.floor(cooldownSeconds / 60) }}</span
-        >分<span class="numeric">{{ cooldownSeconds % 60 }}</span
-        >秒
-      </p>
       <div class="answer-actions">
         <button class="button-primary button-submit" :disabled="!canSubmit">
           {{ sending ? "提出中…" : "回答を提出" }}
@@ -230,74 +220,56 @@ function confirm() {
   </section>
 </template>
 <style scoped>
-/* The same state label as the problem list and rail (styles.css). */
-.answer-cooldown {
-  margin: 8px 0 0;
-  color: var(--accent);
+.answer-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
   font-family: var(--sans-id);
-  font-size: var(--type-caption);
-  font-weight: 700;
-  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
 }
-.answer-cooldown .numeric {
+.answer-state p {
+  margin: 0;
   font-weight: 600;
-  line-height: 0;
 }
 .answer-heading-tools {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: 12px;
 }
-.answer-preview-switch {
-  position: relative;
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
+.answer-views {
+  display: flex;
+}
+.answer-views button[aria-pressed] {
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
   background: transparent;
-  cursor: pointer;
-}
-/* The knob slides under the active icon. */
-.answer-preview-switch::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 30px;
-  height: 24px;
-  border-radius: 0;
-  background: var(--ink);
-  transition: transform 0.15s;
-}
-.answer-preview-switch.is-on::before {
-  transform: translateX(30px);
-}
-.answer-preview-switch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.answer-preview-option {
-  position: relative;
-  width: 30px;
-  height: 24px;
-  display: grid;
-  place-items: center;
   color: var(--muted);
-  transition: color 0.15s;
+  cursor: pointer;
+  font-family: var(--sans-id);
+  font-weight: 600;
 }
-.answer-preview-option.is-active {
-  color: var(--paper);
+/* The current view's tab is one white sheet with the field under it. */
+.answer-views button[aria-pressed="true"] {
+  background: var(--write);
+  color: var(--ink);
 }
-.answer-preview-option :deep(.ui-icon) {
-  width: 16px;
-  height: 16px;
+.answer-views button[aria-pressed="false"]:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.answer-views button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
 }
 .answer-preview {
   min-height: 240px;
   max-height: 70vh;
-  padding: calc(24px - 1px) 24px;
+  padding: 24px;
   overflow: auto;
-  border: 1px solid var(--ink);
+  background: var(--write);
   overflow-wrap: anywhere;
 }
 /* Wraps the editor and its preview so the corner handle sits outside the
@@ -310,6 +282,8 @@ function confirm() {
 }
 .answer-editor textarea {
   display: block;
+  padding: 24px;
+  border: 0;
   font-family: "IBM Plex Mono", "Noto Sans JP", monospace;
   /* The corner handle resizes both the panel width and this height, so the
      native corner is replaced by it. */
@@ -321,8 +295,10 @@ function confirm() {
 .answer-preview-empty {
   color: var(--muted);
 }
-.answer-length {
-  margin: 8px 0 0;
+.answer-state .answer-length {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
   font-size: var(--type-caption);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -331,5 +307,20 @@ function confirm() {
 .answer-length.is-over {
   color: var(--accent);
   font-weight: 700;
+}
+/* Tall enough to write in, with the button still in view under it. */
+@media (min-width: 1001px) {
+  .answer-editor textarea {
+    height: round(down, clamp(240px, 100vh - 440px, 800px), 8px);
+  }
+  .answer-form:has(.answer-attachments) .answer-editor textarea {
+    height: round(down, clamp(240px, 100vh - 504px, 800px), 8px);
+  }
+}
+.button-submit {
+  min-height: 64px;
+  font-size: var(--type-lead);
+  font-weight: 700;
+  letter-spacing: 0;
 }
 </style>

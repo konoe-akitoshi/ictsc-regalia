@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onStreamRefused, STREAM_REFUSED_MESSAGE } from "@ictsc/api";
 import { teamStyle } from "@ictsc/ui/colors";
+import HeaderSettings from "~/components/header/HeaderSettings.vue";
+import HeaderTools from "~/components/header/HeaderTools.vue";
 const { viewer } = useSession();
 useAnswerStream();
 const streamRefused = ref(false);
@@ -14,35 +16,35 @@ onUnmounted(() => stopWatchingStreams?.());
 </script>
 <template>
   <div
+    class="site"
     :style="
       teamStyle(viewer?.state === 'CONTESTANT' ? viewer.team.color : undefined)
     "
   >
     <CompetitionHeader v-if="viewer?.state === 'CONTESTANT'" />
-    <header v-else class="admin-header signed-out-header">
+    <header v-else class="signed-out-header">
       <NuxtLink class="brand" to="/" aria-label="ICTSC 2026 REGALIA ホーム">
         <BrandLogo />
       </NuxtLink>
-      <ThemeToggle />
+      <HeaderTools><HeaderSettings signed-out /></HeaderTools>
     </header>
     <p v-if="streamRefused" role="status" class="state-message error-message">
       {{ STREAM_REFUSED_MESSAGE }}
     </p>
     <slot />
-    <footer class="site-footer">
-      <span>ICTSC 2026 / REGALIA</span><span>競技システム</span>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 <style scoped>
-/* The logo and the theme button share the 48px bar on phones too. */
 .signed-out-header {
-  flex-wrap: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, var(--page-max-width));
   height: var(--header-height);
-  min-height: 0;
-  padding-block: 0;
-}
-.signed-out-header .theme-toggle {
-  padding-block: 3px;
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+  /* Drawn inside, so the bar stays on the module. */
+  box-shadow: inset 0 -1px var(--line-light);
 }
 </style>

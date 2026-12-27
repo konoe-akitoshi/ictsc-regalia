@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from "@ictsc/ui/components/UiIcon.vue";
 import type { Deployment } from "~/features/deployment";
 
 defineProps<{
@@ -15,38 +16,34 @@ defineEmits<{ reset: [] }>();
 <template>
   <section class="content-section deployment-section">
     <h2>再展開</h2>
-    <p class="deployment-limit">
-      <span>減点なしの上限: </span
-      ><b
-        ><span class="numeric">{{ penaltyThreshold }}</span
-        >回</b
-      >
-    </p>
+    <p class="deployment-limit">減点なしの上限: {{ penaltyThreshold }}回</p>
     <!-- Kept in the reading column, away from the answer submit button; the
          dialog still asks before anything is reset. -->
     <button
-      class="button-secondary button-reset detail-reset"
+      class="button-secondary detail-reset"
       type="button"
       :disabled="resetDisabled"
       @click="$emit('reset')"
     >
-      環境をリセット
+      <UiIcon name="history" />環境をリセット
     </button>
     <p v-if="deploying" role="status">QUEUED — 再展開を要求中</p>
     <p v-if="streamError" role="alert">更新の接続を確認しています</p>
-    <p v-if="!deployments.length">再展開履歴はありません。</p>
+    <p v-if="!deployments.length" class="list-empty">
+      再展開履歴はありません。
+    </p>
     <!-- Each field starts on a column line; the slashes are read aloud
          but not shown. -->
     <ul v-else class="deployment-list">
-      <li v-for="d in deployments" :key="d.revision">
-        <span class="numeric">#{{ d.revision }}</span
+      <li v-for="d in deployments" :key="d.revision" class="list-row">
+        <span>#{{ d.revision }}</span
         ><span>{{ ` ${d.status}` }}</span
         ><span
           ><span class="deployment-separator"> /</span> 減点
-          <span class="numeric">{{ d.penalty }}</span></span
+          <span>{{ d.penalty }}</span></span
         ><span
           ><span class="deployment-separator"> /</span> 残り
-          <span class="numeric">{{ d.allowedDeploymentCount }}</span
+          <span>{{ d.allowedDeploymentCount }}</span
           >回</span
         >
       </li>
@@ -56,41 +53,17 @@ defineEmits<{ reset: [] }>();
 
 <style scoped>
 .deployment-limit {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 16px 0;
-  line-height: var(--leading-body);
-}
-/* The digits' face must not make the line taller. */
-.deployment-limit .numeric {
-  line-height: 0;
-}
-.deployment-limit > span {
-  line-height: var(--leading-caption);
+  margin: 0 0 16px;
   color: var(--muted);
-  font-size: var(--type-caption);
 }
 .deployment-list {
   margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
-/* Revision, status, penalty and remaining count each start on a column
-   line of the reading column. */
-.deployment-list li {
-  display: grid;
-  grid-template-columns: var(--col) var(--span-2) var(--col) minmax(0, 1fr);
-  column-gap: var(--grid-gutter);
-  min-height: 40px;
-  align-items: center;
-  border-bottom: var(--table-rule);
-}
-@media (max-width: 760px) {
-  .deployment-list li {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 8px 0;
-  }
+.deployment-list .list-row {
+  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  column-gap: 16px;
 }
 .deployment-separator {
   position: absolute;

@@ -4,9 +4,7 @@ import AnswerForm from "./AnswerForm.vue";
 import AnswerHistory from "./AnswerHistory.vue";
 import DeploymentHistory from "./DeploymentHistory.vue";
 import ProblemHero from "./ProblemHero.vue";
-import ProblemRail from "./ProblemRail.vue";
 import ResetDialog from "./ResetDialog.vue";
-import type { Problem } from "~/features/models";
 
 const global = {
   stubs: { NuxtLink: RouterLinkStub, MarkdownContent: true },
@@ -25,90 +23,16 @@ beforeAll(() => {
   };
 });
 
-const section = {
-  name: "day2",
-  startAt: "2026-09-02T00:00:00+09:00",
-  endAt: "2026-09-03T00:00:00+09:00",
-};
-const problem = (code: string, score?: number): Problem => ({
-  code,
-  title: `問題 ${code}`,
-  category: "ネットワーク",
-  maxScore: 100,
-  submissionableSchedules: [section],
-  submissionStatus: { isSubmittable: true },
-  score:
-    score == null
-      ? undefined
-      : { markedScore: score, penalty: 0, score, maxScore: 100 },
-});
-
-describe("ProblemRail", () => {
-  it("marks the current problem and shows cooldown or grading state", () => {
-    const wrapper = mount(ProblemRail, {
-      props: {
-        currentCode: "A02",
-        items: [
-          { problem: problem("A01", 40), cooldownMinutes: 0, pending: false },
-          { problem: problem("A02"), cooldownMinutes: 5, pending: false },
-          { problem: problem("A03"), cooldownMinutes: 0, pending: true },
-        ],
-      },
-      global,
-    });
-    const links = wrapper.findAllComponents(RouterLinkStub).slice(1);
-    expect(links.map((link) => link.props("to"))).toEqual([
-      "/problems/A01",
-      "/problems/A02",
-      "/problems/A03",
-    ]);
-    expect(links[1]!.attributes("aria-current")).toBe("page");
-    expect(links[1]!.classes()).toEqual(
-      expect.arrayContaining(["is-active", "has-status"]),
-    );
-    expect(links[1]!.find(".rail-cooldown").text()).toBe("再提出まで5分");
-    expect(links[1]!.attributes("aria-label")).toContain("再提出可能まで5分");
-    expect(links[2]!.find(".rail-pending").text()).toBe("採点中");
-    expect(links[0]!.attributes("aria-label")).toContain("40点 / 100点満点");
-    expect(wrapper.find(".rail-stage-label").text()).toBe("2日目");
-  });
-});
-
 describe("ProblemHero", () => {
-  const props = {
-    code: "B02",
-    title: "コンテナ",
-    category: "サーバー",
-    maxScore: 300,
-    cooldownMinutes: 0,
-    open: true,
-  };
-  it("puts category, score and status on the meta line", () => {
-    const meta = mount(ProblemHero, { props }).find(".problem-meta");
-    expect(meta.findAll(":scope > span").map((part) => part.text())).toEqual([
-      "サーバー",
-      "—/ 300点満点",
-      "回答受付中",
-    ]);
-  });
-  it("shows whether answers are accepted", () => {
-    expect(mount(ProblemHero, { props }).find(".problem-cooldown").text()).toBe(
-      "回答受付中",
-    );
-    const closed = mount(ProblemHero, { props: { ...props, open: false } });
-    expect(closed.find(".problem-cooldown").text()).toBe("回答終了");
-    expect(closed.find(".problem-cooldown").classes()).toContain(
-      "is-answer-closed",
-    );
-  });
-  it("prefers the cooldown over the open state", () => {
-    const wrapper = mount(ProblemHero, {
-      props: { ...props, cooldownMinutes: 18, open: false },
+  const props = { title: "コンテナ", category: "サーバー", maxScore: 300 };
+  it("shows what the problem is worth, with the score once there is one", async () => {
+    const wrapper = mount(ProblemHero, { props });
+    expect(wrapper.find("h1").text()).toBe("コンテナ");
+    expect(wrapper.find(".problem-points").text()).toBe("300点");
+    await wrapper.setProps({
+      score: { markedScore: 180, penalty: 0, score: 180, maxScore: 300 },
     });
-    expect(wrapper.find(".problem-cooldown").text()).toBe("再提出まで18分");
-    expect(wrapper.find(".problem-cooldown").classes()).not.toContain(
-      "is-answer-closed",
-    );
+    expect(wrapper.find(".problem-points").text()).toBe("180 / 300点");
   });
 });
 
@@ -141,6 +65,19 @@ describe("AnswerForm", () => {
     expect(wrapper.emitted("submit")).toHaveLength(1);
   });
 
+  it("says in one place why answers are not accepted now", async () => {
+    const wrapper = mount(AnswerForm, {
+      props: { ...props, open: false, closedReason: "提出は14:00から" },
+    });
+    const state = () => wrapper.find(".answer-state [role='status']").text();
+    expect(state()).toBe("提出は14:00から");
+    await wrapper.setProps({ open: true, cooldownSeconds: 754 });
+    expect(state()).toBe("再提出まで 12分34秒");
+    expect(submitButton(wrapper).disabled).toBe(true);
+    await wrapper.setProps({ submitted: true });
+    expect(state()).toContain("提出しました");
+  });
+
   it("counts characters without line breaks and blocks over-long answers", async () => {
     const wrapper = mount(AnswerForm, {
       props: { ...props, body: "1234567890\n\n" },
@@ -167,10 +104,13 @@ describe("AnswerForm", () => {
       global: { stubs: { MarkdownContent: true } },
     });
     expect(wrapper.find(".answer-preview").exists()).toBe(false);
-    const toggle = wrapper.find(".answer-preview-switch");
-    expect(toggle.attributes("aria-checked")).toBe("false");
-    await toggle.trigger("click");
-    expect(toggle.attributes("aria-checked")).toBe("true");
+    const [edit, view] = wrapper.findAll(".answer-views button");
+    // Pressing the view already shown changes nothing.
+    await edit!.trigger("click");
+    expect(wrapper.find(".answer-preview").exists()).toBe(false);
+    expect(edit!.attributes("aria-pressed")).toBe("true");
+    await view!.trigger("click");
+    expect(view!.attributes("aria-pressed")).toBe("true");
     expect(wrapper.find(".answer-preview").exists()).toBe(true);
     expect(wrapper.find("textarea").isVisible()).toBe(false);
   });
@@ -327,7 +267,7 @@ describe("AnswerForm", () => {
     });
     await wrapper.find("textarea").setValue("新しい回答");
     expect(wrapper.emitted("update:body")?.at(-1)).toEqual(["新しい回答"]);
-    expect(wrapper.text()).toContain("回答を提出しました");
+    expect(wrapper.text()).toContain("提出しました");
     expect(wrapper.text()).toContain("再提出まで 12分34秒");
     expect(wrapper.find('[role="alert"]').text()).toBe("失敗しました");
   });
@@ -340,7 +280,7 @@ describe("AnswerForm", () => {
     const failed = mount(AnswerForm, {
       props: { ...props, saveError: "保存できません" },
     });
-    expect(failed.find(".answer-heading-row [role='alert']").text()).toBe(
+    expect(failed.find(".answer-heading-tools [role='alert']").text()).toBe(
       "保存できません",
     );
   });
@@ -398,6 +338,7 @@ describe("AnswerHistory", () => {
     const wrapper = mount(AnswerHistory, {
       props: {
         problemCode: "B02",
+        now: Date.parse("2026-09-02T13:00:00+09:00"),
         answers,
         selectedAnswerNumber: 1,
         selectedAnswerBody: "回答本文",
@@ -412,12 +353,17 @@ describe("AnswerHistory", () => {
     });
     expect(links[1]!.attributes("aria-current")).toBe("true");
     expect(links[0]!.attributes("aria-current")).toBeUndefined();
-    expect(wrapper.findAll("tbody tr")[0]!.text()).toContain("採点中");
+    expect(links[0]!.text()).toContain("採点中");
     expect(wrapper.find("[aria-live]").exists()).toBe(true);
   });
   it("shows the empty state", () => {
     const wrapper = mount(AnswerHistory, {
-      props: { problemCode: "B02", answers: [], selectedAnswerNumber: null },
+      props: {
+        problemCode: "B02",
+        now: 0,
+        answers: [],
+        selectedAnswerNumber: null,
+      },
       global,
     });
     expect(wrapper.text()).toContain("提出はありません。");

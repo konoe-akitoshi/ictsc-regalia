@@ -6,6 +6,7 @@ import { fetchAnswers } from "./answer";
 export type ActivityEntry = {
   readonly problemCode: string;
   readonly problemTitle: string;
+  readonly category: string;
   readonly maxScore: number;
   readonly answerId: number;
   readonly submittedAt: string;
@@ -22,6 +23,7 @@ export async function fetchActivity(
       return answers.map((answer) => ({
         problemCode: problem.code,
         problemTitle: problem.title,
+        category: problem.category,
         maxScore: problem.maxScore,
         answerId: answer.id,
         submittedAt: answer.submittedAt,

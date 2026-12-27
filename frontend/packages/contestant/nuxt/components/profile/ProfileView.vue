@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive } from "vue";
 import RequestState from "@ictsc/ui/components/RequestState.vue";
+import PagePath from "~/components/PagePath.vue";
 import type { ContestantProfile } from "~/features/models";
 
 export type ProfileForm = Pick<
@@ -27,7 +28,7 @@ const form = reactive<ProfileForm>({
 });
 </script>
 <template>
-  <h1 class="page-title">プロフィール</h1>
+  <PagePath group="プロフィール" />
   <RequestState :error="error" :pending="pending" @retry="$emit('retry')"
     ><form class="form-grid" @submit.prevent="$emit('save', { ...form })">
       <label>競技者名<input :value="profile?.name" disabled /></label

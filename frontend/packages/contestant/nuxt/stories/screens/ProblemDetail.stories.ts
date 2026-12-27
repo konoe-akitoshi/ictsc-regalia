@@ -1,24 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { ref } from "vue";
 import MarkdownContent from "@ictsc/ui/components/MarkdownContent.vue";
+import PagePath from "~/components/PagePath.vue";
 import CompetitionHeaderView from "~/components/header/CompetitionHeaderView.vue";
 import AnswerForm from "~/components/problem/AnswerForm.vue";
 import AnswerHistory from "~/components/problem/AnswerHistory.vue";
 import DeploymentHistory from "~/components/problem/DeploymentHistory.vue";
 import ProblemHero from "~/components/problem/ProblemHero.vue";
-import ProblemRail from "~/components/problem/ProblemRail.vue";
-import { headerRankingItems } from "~/features/ranking";
-import { contestClock } from "~/features/schedule/clock";
 import { withContestantFrame } from "~/stories/decorators";
 import {
   answers,
-  fixedNow,
+  header,
   makeDeployment,
-  ownTeamCode,
   problemBody,
   problems,
-  ranking,
-  sections,
 } from "~/stories/fixtures";
 
 const problem = problems.find((p) => p.code === "B02")!;
@@ -42,7 +37,7 @@ const meta = {
       DeploymentHistory,
       MarkdownContent,
       ProblemHero,
-      ProblemRail,
+      PagePath,
     },
     setup: () => ({
       args,
@@ -50,21 +45,11 @@ const meta = {
       contentGrid: ref<HTMLElement | null>(null),
       answerWidth: ref<number>(),
       answerHeight: ref<number>(),
-      header: {
-        compact: true,
-        rankingItems: headerRankingItems(ranking, ownTeamCode),
-        ownTeamCode,
-        maxScore: problems.reduce((sum, p) => sum + p.maxScore, 0),
-        clock: contestClock(Object.values(sections), fixedNow),
-        demoMode: false,
-        hasUnreadNotices: false,
-        teamName: "KERNEL PANIC",
-        routeKey: "/problems/B02",
-      },
-      railItems: problems.map((p) => ({
-        problem: p,
-        cooldownMinutes: p.code === problem.code ? args.cooldownMinutes : 0,
-        pending: p.code === "B04",
+      header: { ...header, routeKey: "/problems/B02" },
+      siblings: problems.map((p) => ({
+        to: `/problems/${p.code}`,
+        code: p.code,
+        label: p.title,
       })),
       problem,
       problemBody,
@@ -74,17 +59,14 @@ const meta = {
     template: `
 <CompetitionHeaderView v-bind="header" />
 <main>
+  <PagePath group="問題" group-to="/problems" :name="problem.code" :current="'/problems/' + problem.code" :items="siblings" :heading="false" />
   <div class="detail-layout">
-    <ProblemRail :items="railItems" :current-code="problem.code" />
     <article class="problem-content">
       <ProblemHero
-        :code="problem.code"
         :title="problem.title"
         :category="problem.category"
         :score="problem.score"
         :max-score="problem.maxScore"
-        :cooldown-minutes="args.cooldownMinutes"
-        :open="true"
       />
       <div
         ref="contentGrid"
@@ -118,6 +100,7 @@ const meta = {
         <AnswerHistory
           :problem-code="problem.code"
           :answers="answers"
+          :now="header.now"
           :selected-answer-number="null"
         />
       </div>

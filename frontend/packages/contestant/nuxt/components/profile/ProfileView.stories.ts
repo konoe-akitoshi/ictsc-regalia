@@ -8,7 +8,7 @@ const meta = {
   title: "Contestant/Profile/ProfileView",
   decorators: [
     withContestantFrame(),
-    () => ({ template: `<main class="workspace"><story /></main>` }),
+    () => ({ template: `<main><story /></main>` }),
   ],
   parameters: { layout: "fullscreen", route: "/profile" },
   args: {

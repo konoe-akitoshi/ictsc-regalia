@@ -1,14 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import AnswerHistory from "./AnswerHistory.vue";
 import { withContestantFrame, withDetailContent } from "~/stories/decorators";
-import { answerBody, answers } from "~/stories/fixtures";
+import { answerBody, answers, fixedNow } from "~/stories/fixtures";
 
 const meta = {
   component: AnswerHistory,
   title: "Contestant/ProblemDetail/AnswerHistory",
   decorators: [withContestantFrame(), withDetailContent],
   parameters: { layout: "fullscreen", bodyClass: "detail-page" },
-  args: { problemCode: "B02", answers, selectedAnswerNumber: null },
+  args: {
+    now: fixedNow,
+    problemCode: "B02",
+    answers,
+    selectedAnswerNumber: null,
+  },
 } satisfies Meta<typeof AnswerHistory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
